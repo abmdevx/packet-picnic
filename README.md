@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./public/logo.png" alt="Packet Picnic" width="500">
+  <img src="./client/public/logo.png" alt="Packet Picnic" width="500">
 </p>
 
 <h1 align="center">Packet Picnic</h1>
