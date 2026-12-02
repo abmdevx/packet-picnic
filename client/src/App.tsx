@@ -15,6 +15,7 @@ import SharedFilesPage from "./pages/dashboard/SharedFilesPage";
 import TrashPage from "./pages/dashboard/TrashPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
+import { FullScreenLoader } from "@/components/brand/Packets";
 import { useAuth } from "./hooks/useAuth";
 
 function ProtectedRoute({
@@ -25,7 +26,7 @@ function ProtectedRoute({
   const { isAuthenticated, isLoading } = useAuth();
 
   if (isLoading) {
-    return null;
+    return <FullScreenLoader label="Restoring your session" />;
   }
 
   return isAuthenticated ? (
@@ -54,7 +55,7 @@ function App() {
           }
         >
           <Route index element={<DashboardPage />} />
-          <Route path="trash" element={<TrashPage />} />,
+          <Route path="trash" element={<TrashPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
 

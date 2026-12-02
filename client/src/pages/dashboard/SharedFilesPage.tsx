@@ -1,133 +1,171 @@
-import { Download, FileText, Link2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { useFiles } from "@/hooks/useFiles";
-import { useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Check, Copy, Download, FileQuestion, Loader2 } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { toast } from "sonner";
 
-const LOGO_URL = `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/v1790490826/logo_yz7vqp.png`;
+import { Button } from "@/components/ui/button";
+import Logo from "@/components/brand/Logo";
+import { PacketTrail } from "@/components/brand/Packets";
+import { useFiles } from "@/hooks/useFiles";
+import { cn } from "@/lib/utils";
+import {
+  copyText,
+  formatDate,
+  formatFileSize,
+  getFileKind,
+} from "@/lib/files";
+
+const Shell = ({ children }: { children: React.ReactNode }) => (
+  <main className="pp-dots relative flex min-h-dvh flex-col items-center bg-background px-4 pb-10 pt-10 sm:pt-16">
+    <Link to="/" aria-label="Packet Picnic home" className="mb-8">
+      <Logo className="h-12 sm:h-14" />
+    </Link>
+    <div className="w-full max-w-md">{children}</div>
+    <footer className="mt-10 text-center text-xs text-muted-foreground">
+      Shared with Packet Picnic ·{" "}
+      <Link to="/login" className="font-semibold text-brand-deep hover:underline">
+        Share your own files
+      </Link>
+    </footer>
+  </main>
+);
 
 const SharedFilesPage = () => {
   const { uniqueId } = useParams();
-
-  const {
-    file,
-    getFile,
-    downloadFile,
-  } = useFiles();
+  const { file, getFile, downloadFile } = useFiles();
+  const [failed, setFailed] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!uniqueId) return;
-
-    const fetchFile = async () => {
-      await getFile(uniqueId);
-    };
-
-    fetchFile();
+    getFile(uniqueId)
+      .then(() => setFailed(false))
+      .catch(() => setFailed(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uniqueId]);
 
   const handleCopyLink = async () => {
-    await navigator.clipboard.writeText(window.location.href);
+    if (await copyText(window.location.href)) {
+      setCopied(true);
+      toast.success("Link copied");
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      toast.error("Couldn't copy the link");
+    }
   };
 
   const handleDownload = async () => {
     if (!uniqueId) return;
-
-    await downloadFile(uniqueId);
+    setDownloading(true);
+    try {
+      await downloadFile(uniqueId);
+      toast.success("Download started");
+    } catch {
+      toast.error("Download failed. Try again in a moment.");
+    } finally {
+      setDownloading(false);
+    }
   };
 
-  if (!file) {
+  // Avoid flashing a previously loaded file while the new one is fetched
+  const current = file && file.uniqueId === uniqueId ? file : null;
+
+  if (failed) {
     return (
-      <main className="flex min-h-screen items-start justify-center bg-background px-4 pt-16">
-        <div className="w-full max-w-md">
-          {/* Logo */}
-          <div className="mb-5 flex justify-center">
-            <img
-              src={LOGO_URL}
-              alt="Packet Picnic"
-              className="h-26 w-auto object-contain"
-            />
+      <Shell>
+        <div className="rounded-2xl border bg-card p-8 text-center shadow-pop">
+          <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-secondary text-muted-foreground">
+            <FileQuestion className="size-7" />
           </div>
-
-          <div className="rounded-xl border bg-card p-6 text-center shadow-sm">
-            <p className="text-sm text-muted-foreground">
-              Loading file...
-            </p>
-          </div>
-
-          <footer className="mt-8 text-center text-[11px] text-muted-foreground/60">
-            Fast file sharing, without the hassle.
-          </footer>
+          <h1 className="text-lg font-bold text-brand-navy">
+            This file isn't available
+          </h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            The link may be wrong, or the owner may have removed the file. Ask
+            the sender for a new link.
+          </p>
+          <Link to="/" className="mt-6 inline-block">
+            <Button variant="outline">Go to Packet Picnic</Button>
+          </Link>
         </div>
-      </main>
+      </Shell>
     );
   }
 
-  return (
-    <main className="flex min-h-screen items-start justify-center bg-background px-4 pt-16">
-      <div className="w-full max-w-md">
-        {/* Logo */}
-        <div className="mb-5 flex justify-center">
-          <img
-            src={LOGO_URL}
-            alt="Packet Picnic"
-            className="h-26 w-auto object-contain"
-          />
+  if (!current) {
+    return (
+      <Shell>
+        <div
+          role="status"
+          className="rounded-2xl border bg-card p-6 shadow-pop"
+        >
+          <div className="flex items-center gap-4">
+            <div className="size-14 animate-pulse rounded-2xl bg-secondary" />
+            <div className="flex-1 space-y-2">
+              <div className="h-4 w-2/3 animate-pulse rounded bg-secondary" />
+              <div className="h-3 w-1/3 animate-pulse rounded bg-secondary" />
+            </div>
+          </div>
+          <div className="mt-6 flex items-center justify-center gap-3 text-sm text-muted-foreground">
+            <PacketTrail animated /> Loading file
+          </div>
         </div>
+      </Shell>
+    );
+  }
 
-        {/* File Card */}
-        <div className="rounded-xl border bg-card p-3 shadow-sm">
-          <div className="flex items-center gap-3">
-            {/* File Icon */}
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <FileText className="size-5 text-muted-foreground" />
-            </div>
+  const kind = getFileKind(current.mimeType, current.originalName);
+  const Icon = kind.icon;
 
-            {/* File Information */}
-            <div className="min-w-0 flex-1">
-              <p
-                className="truncate text-sm font-medium"
-                title={file.originalName}
-              >
-                {file.originalName}
-              </p>
-
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {file.mimeType} · {file.size}
-              </p>
-            </div>
-
-            {/* Actions */}
-            <div className="flex shrink-0 items-center gap-1.5">
-              {/* Copy Link */}
-              <Button
-                variant="outline"
-                size="icon"
-                className="size-8 rounded-full"
-                onClick={handleCopyLink}
-                aria-label="Copy link"
-              >
-                <Link2 className="size-3.5" />
-              </Button>
-
-              {/* Download */}
-              <Button
-                size="icon"
-                className="size-8 rounded-full"
-                onClick={handleDownload}
-                aria-label="Download file"
-              >
-                <Download className="size-3.5" />
-              </Button>
-            </div>
+  return (
+    <Shell>
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-pop">
+        <div className="flex items-center gap-4 p-6">
+          <span
+            className={cn(
+              "flex size-14 shrink-0 items-center justify-center rounded-2xl",
+              kind.tile
+            )}
+          >
+            <Icon className="size-7" strokeWidth={1.75} />
+          </span>
+          <div className="min-w-0">
+            <h1
+              className="break-words text-lg font-bold leading-snug text-brand-navy"
+              title={current.originalName}
+            >
+              {current.originalName}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {kind.label} · {formatFileSize(current.size)}
+              {current.createdAt && ` · ${formatDate(current.createdAt)}`}
+            </p>
           </div>
         </div>
 
-        {/* Footer */}
-        <footer className="mt-8 text-center text-[11px] text-muted-foreground/60">
-          Fast file sharing, without the hassle.
-        </footer>
+        <div className="flex gap-2 border-t bg-secondary/40 p-4">
+          <Button
+            size="lg"
+            className="flex-1"
+            onClick={handleDownload}
+            disabled={downloading}
+          >
+            {downloading ? <Loader2 className="animate-spin" /> : <Download />}
+            {downloading ? "Preparing download" : "Download"}
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            onClick={handleCopyLink}
+            aria-label="Copy link"
+          >
+            {copied ? <Check /> : <Copy />}
+            <span className="hidden sm:inline">{copied ? "Copied" : "Copy link"}</span>
+          </Button>
+        </div>
       </div>
-    </main>
+    </Shell>
   );
 };
 

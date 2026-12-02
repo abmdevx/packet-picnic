@@ -1,223 +1,192 @@
-
 import { useEffect, useState } from "react";
-import { X, Save, UserCircle } from "lucide-react";
+import { Save } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import ProfileHeader from "@/components/profile/ProfileHeader";
 import ProfileStats from "@/components/profile/ProfileStats";
 import ProfileInformation from "@/components/profile/ProfileInformation";
+import ProfileSettings from "@/components/profile/ProfileSettings";
 import { useAuth } from "@/hooks/useAuth";
 import { useFiles } from "@/hooks/useFiles";
-
-interface UserProfile {
-  name: string;
-  email: string;
-  joinedDate: string;
-}
+import { formatFileSize } from "@/lib/files";
 
 const ProfilePage = () => {
-  const { user: authUser, updateProfile } = useAuth();
+  const { user: authUser, updateProfile, logout, deleteAccount } = useAuth();
   const { allFiles, getAllFiles } = useFiles();
-  const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState<UserProfile | null>(null);
+  const navigate = useNavigate();
 
-  const user: UserProfile | null = authUser
-    ? {
-        name: authUser.name,
-        email: authUser.email,
-        joinedDate: new Date(authUser.createdAt).toLocaleDateString(
-          undefined,
-          { month: "long", year: "numeric" }
-        ),
-      }
-    : null;
+  const [isEditing, setIsEditing] = useState(false);
+  const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     void getAllFiles().catch(() => {
       toast.error("Unable to load your file statistics");
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const openEditModal = () => {
-    if (user) {
-      setFormData(user);
-    }
+  if (!authUser) return null;
+
+  const joinedDate = new Date(authUser.createdAt).toLocaleDateString(
+    undefined,
+    { month: "long", year: "numeric" }
+  );
+
+  const totalDownloads = allFiles.reduce((t, f) => t + f.downloadCount, 0);
+  const totalSize = allFiles.reduce((t, f) => t + f.size, 0);
+
+  const openEdit = () => {
+    setName(authUser.name);
     setIsEditing(true);
   };
 
-  const closeEditModal = () => {
-    setIsEditing(false);
-  };
-
-  const handleInputChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const { name, value } = event.target;
-
-    setFormData((previous) =>
-      previous
-        ? {
-            ...previous,
-            [name]: value,
-          }
-        : previous
-    );
-  };
-
-  const handleSaveProfile = async (
-    event: React.FormEvent<HTMLFormElement>
-  ) => {
+  const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
-    if (!formData) {
-      return;
-    }
-
+    setSaving(true);
     try {
-      await updateProfile({
-        name: formData.name,
-      });
+      await updateProfile({ name: name.trim() });
       setIsEditing(false);
       toast.success("Profile updated");
     } catch {
       toast.error("Unable to update your profile");
+    } finally {
+      setSaving(false);
     }
   };
 
-  if (!user) {
-    return null;
-  }
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteAccount();
+      navigate("/", { replace: true });
+    } catch {
+      toast.error("Couldn't delete your account. Try again.");
+      setDeleting(false);
+    }
+  };
 
-  const totalDownloads = allFiles.reduce(
-    (total, file) => total + file.downloadCount,
-    0
-  );
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto w-full max-w-6xl space-y-7 px-4 py-8 sm:px-6 lg:px-8">
+    <section className="mx-auto w-full max-w-4xl space-y-8 p-4 sm:p-6 lg:p-8">
+      <header>
+        <h1 className="text-2xl font-extrabold text-brand-navy sm:text-3xl">
+          Profile
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Your account details and file activity.
+        </p>
+      </header>
 
-        {/* Page Heading */}
-        <div>
-          <div className="flex items-center gap-2">
-            <UserCircle className="h-6 w-6 text-primary" />
+      <ProfileHeader
+        name={authUser.name}
+        email={authUser.email}
+        avatar={authUser.picture ?? undefined}
+        joinedDate={joinedDate}
+        onEdit={openEdit}
+      />
 
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              My Profile
-            </h1>
-          </div>
+      <ProfileStats
+        totalFiles={allFiles.length}
+        totalSize={formatFileSize(totalSize)}
+        totalDownloads={totalDownloads}
+      />
 
-          <p className="mt-2 text-sm text-muted-foreground">
-            Manage your personal information, storage and account settings.
-          </p>
-        </div>
+      <ProfileInformation
+        name={authUser.name}
+        email={authUser.email}
+        joinedDate={joinedDate}
+      />
 
-        {/* Profile Header */}
-        <ProfileHeader
-          name={user.name}
-          email={user.email}
-          avatar={authUser?.picture ?? undefined}
-          joinedDate={user.joinedDate}
-          onEdit={openEditModal}
-        />
+      <ProfileSettings
+        onSignOut={logout}
+        onDeleteAccount={() => setConfirmDelete(true)}
+      />
 
-        {/* Account Statistics */}
-        <ProfileStats
-          totalFiles={allFiles.length}
-          totalUploads={allFiles.length}
-          totalDownloads={totalDownloads}
-        />
+      {/* Edit profile */}
+      <Dialog open={isEditing} onOpenChange={setIsEditing}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-brand-navy">
+              Edit profile
+            </DialogTitle>
+            <DialogDescription>Update how your name appears.</DialogDescription>
+          </DialogHeader>
 
-        {/* Personal Information */}
-        <ProfileInformation
-          name={user.name}
-          email={user.email}
-          joinedDate={user.joinedDate}
-        />
-
-      </div>
-
-      {/* Edit Profile Modal */}
-      {isEditing && formData && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeEditModal();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="edit-profile-title"
-            className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-2xl"
-          >
-            <div className="mb-6 flex items-center justify-between">
-              <div>
-                <h2
-                  id="edit-profile-title"
-                  className="text-xl font-bold"
-                >
-                  Edit Profile
-                </h2>
-
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Update your personal information.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeEditModal}
-                aria-label="Close edit profile"
-                className="rounded-lg p-2 transition hover:bg-muted"
-              >
-                <X className="h-5 w-5" />
-              </button>
+          <form onSubmit={handleSave} className="space-y-5">
+            <div className="space-y-2">
+              <label htmlFor="name" className="text-sm font-semibold text-brand-navy">
+                Full name
+              </label>
+              <Input
+                id="name"
+                name="name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
             </div>
 
-            <form onSubmit={handleSaveProfile} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="name"
-                  className="mb-2 block text-sm font-medium"
-                >
-                  Full Name
-                </label>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsEditing(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={saving || !name.trim()}>
+                <Save /> {saving ? "Saving" : "Save changes"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
 
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={handleInputChange}
-                  className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
-                />
-              </div>
-
-              <div className="flex flex-col-reverse gap-3 pt-3 sm:flex-row sm:justify-end">
-                <button
-                  type="button"
-                  onClick={closeEditModal}
-                  className="rounded-lg border border-border px-4 py-2.5 text-sm font-medium transition hover:bg-muted"
-                >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition hover:opacity-90"
-                >
-                  <Save className="h-4 w-4" />
-                  Save Changes
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </main>
+      {/* Delete account */}
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your account and data will be permanently removed. This can't be
+              undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {deleting ? "Deleting" : "Delete account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
   );
 };
 

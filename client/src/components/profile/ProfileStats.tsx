@@ -1,89 +1,44 @@
-
-import {
-  Files,
-  UploadCloud,
-  Download,
-} from "lucide-react";
+import { Download, Files, HardDrive } from "lucide-react";
 
 interface ProfileStatsProps {
   totalFiles: number;
-  totalUploads: number;
+  totalSize: string;
   totalDownloads: number;
 }
 
 const ProfileStats = ({
   totalFiles,
-  totalUploads,
+  totalSize,
   totalDownloads,
 }: ProfileStatsProps) => {
   const stats = [
-    {
-      label: "Total Files",
-      value: totalFiles.toLocaleString(),
-      icon: Files,
-      description: "Files in your account",
-      color: "text-blue-500",
-      bg: "bg-blue-500/10",
-    },
-    {
-      label: "Total Uploads",
-      value: totalUploads.toLocaleString(),
-      icon: UploadCloud,
-      description: "Successful uploads",
-      color: "text-violet-500",
-      bg: "bg-violet-500/10",
-    },
-    {
-      label: "Downloads",
-      value: totalDownloads.toLocaleString(),
-      icon: Download,
-      description: "Files downloaded",
-      color: "text-emerald-500",
-      bg: "bg-emerald-500/10",
-    },
+    { label: "Files", value: totalFiles.toLocaleString(), icon: Files, hint: "In your account" },
+    { label: "Stored", value: totalSize, icon: HardDrive, hint: "Across all files" },
+    { label: "Downloads", value: totalDownloads.toLocaleString(), icon: Download, hint: "Of your shared files" },
   ];
 
   return (
-    <section className="space-y-4">
-      <div>
-        <h2 className="text-lg font-semibold">Account Overview</h2>
-        <p className="text-sm text-muted-foreground">
-          Your file activity.
-        </p>
-      </div>
+    <section aria-labelledby="overview-title" className="space-y-3">
+      <h2 id="overview-title" className="text-lg font-bold text-brand-navy">
+        Activity
+      </h2>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-
-          return (
-            <div
-              key={stat.label}
-              className="rounded-xl border border-border bg-card p-5 transition hover:border-primary/40"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">
-                    {stat.label}
-                  </p>
-                  <h3 className="mt-2 text-2xl font-bold">
-                    {stat.value}
-                  </h3>
-                </div>
-
-                <div className={`rounded-xl p-3 ${stat.bg}`}>
-                  <Icon className={`h-5 w-5 ${stat.color}`} />
-                </div>
-              </div>
-
-              <p className="mt-3 text-xs text-muted-foreground">
-                {stat.description}
-              </p>
+      <dl className="grid gap-px overflow-hidden rounded-2xl border bg-border shadow-card sm:grid-cols-3">
+        {stats.map(({ label, value, icon: Icon, hint }) => (
+          <div key={label} className="flex items-center gap-4 bg-card p-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-brand-bright">
+              <Icon className="size-5" />
+            </span>
+            <div>
+              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+              <dd className="text-2xl font-extrabold tabular-nums text-brand-navy">
+                {value}
+              </dd>
+              <p className="text-xs text-muted-foreground">{hint}</p>
             </div>
-          );
-        })}
-      </div>
-
+          </div>
+        ))}
+      </dl>
     </section>
   );
 };

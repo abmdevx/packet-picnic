@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Trash2 } from "lucide-react";
-import { Link } from "react-router-dom";
+import {
+  RefreshCw,
+  RotateCcw,
+  SearchX,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -13,203 +18,246 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-
-import DashboardToolbar from "@/components/dashboard/DashboardToolbar";
-import FileList from "@/components/dashboard/FileList";
-import type { FileItem } from "@/components/dashboard/FileCard";
+import { Button } from "@/components/ui/button";
+import FileList from "@/components/files/FileList";
+import FileToolbar from "@/components/files/FileToolbar";
+import FileDetailsSheet from "@/components/files/FileDetailsSheet";
+import SelectionBar from "@/components/files/SelectionBar";
+import EmptyState, { FileListSkeleton } from "@/components/files/EmptyState";
+import type { FileActions, FileItem } from "@/components/files/FileCard";
 import { useFiles } from "@/hooks/useFiles";
+import { useFileBrowser } from "@/hooks/useFileBrowser";
 
 const TrashPage = () => {
-  const [files, setFiles] = useState<FileItem[]>([]);
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState("newest");
-  const [view, setView] = useState<"list" | "grid">("list");
+  const [removedIds, setRemovedIds] = useState<string[]>([]);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<FileItem | null>(null);
+  const [confirm, setConfirm] = useState<FileItem[] | null>(null);
 
-  const [deleteFile, setDeleteFile] = useState<FileItem | null>(null);
+  const { getTrashFiles, updateTrashStatus, permanentlyDeleteFiles, trashFiles } =
+    useFiles();
+  const files: FileItem[] = useMemo(
+    () =>
+      trashFiles
+        .filter((file) => !removedIds.includes(file.uniqueId))
+        .map((file) => ({
+          uniqueId: file.uniqueId,
+          originalName: file.originalName,
+          size: file.size,
+          mimeType: file.mimeType,
+          uploadedAt: file.createdAt,
+          downloadCount: file.downloadCount,
+          storageUrl: file.storageUrl,
+        })),
+    [trashFiles, removedIds]
+  );
 
-  const {
-    getTrashFiles,
-    updateTrashStatus,
-    permanentlyDeleteFiles,
-    trashFiles,
-    loading,
-  } = useFiles();
+  const browser = useFileBrowser(files);
+
+  const load = async () => {
+    try {
+      await getTrashFiles();
+      setLoadError(null);
+      setRemovedIds([]);
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : "Couldn't load your trash"
+      );
+    } finally {
+      setHasLoaded(true);
+    }
+  };
 
   useEffect(() => {
-    getTrashFiles();
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    const formattedFiles: FileItem[] = trashFiles.map((file) => ({
-      uniqueId: file.uniqueId,
-      originalName: file.originalName,
-      size: file.size,
-      mimeType: file.mimeType,
-      uploadedAt: file.createdAt,
-      downloadCount: file.downloadCount,
-      storageUrl: file.storageUrl,
-    }));
-
-    setFiles(formattedFiles);
-  }, [trashFiles]);
-
-  const filteredFiles = useMemo(() => {
-    const result = files.filter((file) =>
-      file.originalName.toLowerCase().includes(search.toLowerCase())
-    );
-
-    return [...result].sort((a, b) => {
-      switch (sort) {
-        case "oldest":
-          return (
-            new Date(a.uploadedAt ?? 0).getTime() -
-            new Date(b.uploadedAt ?? 0).getTime()
-          );
-
-        case "name":
-          return a.originalName.localeCompare(b.originalName);
-
-        case "size":
-          return b.size - a.size;
-
-        default:
-          return (
-            new Date(b.uploadedAt ?? 0).getTime() -
-            new Date(a.uploadedAt ?? 0).getTime()
-          );
-      }
-    });
-  }, [files, search, sort]);
-
-  const handleRestore = async (file: FileItem) => {
-    try {
-      await updateTrashStatus([file.uniqueId], false);
-
-      setFiles((current) =>
-        current.filter(
-          (item) => item.uniqueId !== file.uniqueId
-        )
-      );
-
-      toast.success(`${file.originalName} restored.`);
-    } catch {
-      toast.error(
-        `Failed to restore ${file.originalName}.`
-      );
-    }
+  const removeLocal = (ids: string[]) => {
+    setRemovedIds((cur) => [...cur, ...ids]);
+    browser.clearSelection();
+    setDetail(null);
   };
 
-  const handlePermanentDelete = async () => {
-    if (!deleteFile) return;
-
+  const restore = async (targets: FileItem[]) => {
+    const ids = targets.map((f) => f.uniqueId);
     try {
-      await permanentlyDeleteFiles([deleteFile.uniqueId]);
-
-      setFiles((current) =>
-        current.filter(
-          (item) => item.uniqueId !== deleteFile.uniqueId
-        )
-      );
-
+      await updateTrashStatus(ids, false);
+      removeLocal(ids);
       toast.success(
-        `${deleteFile.originalName} permanently deleted.`
+        targets.length === 1
+          ? `${targets[0].originalName} restored`
+          : `${targets.length} files restored`
       );
-
-      setDeleteFile(null);
     } catch {
       toast.error(
-        `Failed to permanently delete ${deleteFile.originalName}.`
+        targets.length === 1
+          ? `Couldn't restore ${targets[0].originalName}`
+          : "Couldn't restore the selected files"
       );
     }
   };
+
+  const deleteForever = async () => {
+    if (!confirm) return;
+    const targets = confirm;
+    const ids = targets.map((f) => f.uniqueId);
+    try {
+      await permanentlyDeleteFiles(ids);
+      removeLocal(ids);
+      toast.success(
+        targets.length === 1
+          ? `${targets[0].originalName} deleted permanently`
+          : `${targets.length} files deleted permanently`
+      );
+      setConfirm(null);
+    } catch {
+      toast.error("Couldn't delete the files. Try again.");
+    }
+  };
+
+  const actions: FileActions = {
+    onOpen: setDetail,
+    onRestore: (f) => restore([f]),
+    onPermanentDelete: (f) => setConfirm([f]),
+  };
+
+  const selectedFiles = files.filter((f) => browser.selected.has(f.uniqueId));
 
   return (
-    <section className="mx-auto w-full max-w-[1600px] space-y-6 p-4 sm:p-6">
-      {/* Header */}
-      <div>
-        <Link
-          to="/dashboard"
-          className="mb-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          Back to My Files
-        </Link>
-
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-muted">
-            <Trash2 className="size-5 text-muted-foreground" />
-          </div>
-
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Trash
-            </h1>
-
-            <p className="mt-1 text-sm text-muted-foreground">
-              Manage files you've deleted.
-            </p>
-          </div>
+    <section className="mx-auto w-full max-w-[1400px] space-y-6 p-4 sm:p-6 lg:p-8">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-extrabold text-brand-navy sm:text-3xl">
+            Trash
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Restore files to bring them back, or delete them permanently.
+          </p>
         </div>
-      </div>
+        {files.length > 0 && (
+          <Button variant="outline" onClick={() => setConfirm(files)}>
+            <Trash2 className="text-destructive" /> Empty trash
+          </Button>
+        )}
+      </header>
 
-      {/* Toolbar */}
-      <div className="overflow-hidden rounded-xl border">
-        <DashboardToolbar
-          search={search}
-          onSearchChange={setSearch}
-          sort={sort}
-          onSortChange={setSort}
-          view={view}
-          onViewChange={setView}
-        />
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-card">
+        {files.length > 0 && (
+          <FileToolbar
+            search={browser.search}
+            onSearchChange={browser.setSearch}
+            sort={browser.sort}
+            onSortChange={browser.setSort}
+            view={browser.view}
+            onViewChange={browser.setView}
+            filter={browser.filter}
+            onFilterChange={browser.setFilter}
+            counts={browser.counts}
+          />
+        )}
 
-        {/* Files */}
-        {loading && files.length === 0 ? (
-          <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
-            Loading trash...
-          </div>
+        {!hasLoaded && files.length === 0 ? (
+          <FileListSkeleton />
+        ) : loadError && files.length === 0 ? (
+          <EmptyState
+            icon={<TriangleAlert className="size-7 text-destructive" />}
+            title="Couldn't load your trash"
+            description={`${loadError}. Check your connection and try again.`}
+            action={
+              <Button onClick={() => void load()}>
+                <RefreshCw /> Try again
+              </Button>
+            }
+          />
+        ) : files.length === 0 ? (
+          <EmptyState
+            icon={<Trash2 className="size-7" />}
+            title="Trash is empty"
+            description="Files you move to trash will appear here."
+          />
+        ) : browser.filtered.length === 0 ? (
+          <EmptyState
+            icon={<SearchX className="size-7" />}
+            title="No files match"
+            description="Try a different name, or clear the filters."
+            action={
+              <Button variant="outline" onClick={browser.clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
         ) : (
           <FileList
-            files={filteredFiles}
-            view={view}
-            onRestore={handleRestore}
-            onPermanentDelete={setDeleteFile}
+            files={browser.filtered}
+            view={browser.view}
+            actions={actions}
+            selected={browser.selected}
+            onToggle={browser.toggle}
+            onToggleAll={browser.toggleAll}
           />
         )}
       </div>
 
-      {/* Permanent Delete Confirmation */}
+      <SelectionBar
+        count={browser.selectedIds.length}
+        onClear={browser.clearSelection}
+      >
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-white hover:bg-white/10 hover:text-white"
+          onClick={() => void restore(selectedFiles)}
+        >
+          <RotateCcw /> Restore
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="text-red-300 hover:bg-white/10 hover:text-red-200"
+          onClick={() => setConfirm(selectedFiles)}
+        >
+          <Trash2 /> Delete permanently
+        </Button>
+      </SelectionBar>
+
+      <FileDetailsSheet
+        file={detail}
+        onOpenChange={(open) => !open && setDetail(null)}
+        actions={actions}
+      />
+
       <AlertDialog
-        open={!!deleteFile}
+        open={!!confirm}
         onOpenChange={(open) => {
-          if (!open) {
-            setDeleteFile(null);
-          }
+          if (!open) setConfirm(null);
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Permanently delete this file?
+              {confirm && confirm.length > 1
+                ? `Delete ${confirm.length} files permanently?`
+                : "Delete this file permanently?"}
             </AlertDialogTitle>
-
             <AlertDialogDescription>
-              <span className="font-medium text-foreground">
-                {deleteFile?.originalName}
-              </span>{" "}
-              will be permanently deleted from your account and
-              Cloudinary. This action cannot be undone.
+              {confirm && confirm.length === 1 && (
+                <span className="font-semibold text-foreground">
+                  {confirm[0].originalName}{" "}
+                </span>
+              )}
+              {confirm && confirm.length > 1
+                ? "These files will be removed from your account and from storage. "
+                : "will be removed from your account and from storage. "}
+              This can't be undone, and any share links will stop working.
             </AlertDialogDescription>
           </AlertDialogHeader>
-
           <AlertDialogFooter>
-            <AlertDialogCancel>
-              Cancel
-            </AlertDialogCancel>
-
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handlePermanentDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={deleteForever}
+              className="bg-destructive text-white hover:bg-destructive/90"
             >
               Delete permanently
             </AlertDialogAction>

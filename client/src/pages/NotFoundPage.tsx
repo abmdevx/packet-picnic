@@ -1,60 +1,40 @@
+import { ArrowLeft, Home } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Home, ArrowLeft } from "lucide-react";
 
-const LOGO_URL = `https://res.cloudinary.com/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/image/upload/v1790490826/logo_yz7vqp.png`;
+import { Button } from "@/components/ui/button";
+import Logo from "@/components/brand/Logo";
+import { PacketTrail } from "@/components/brand/Packets";
 
 const NotFoundPage = () => {
   const navigate = useNavigate();
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4">
+    <main className="pp-dots flex min-h-dvh items-center justify-center bg-background px-4">
       <div className="w-full max-w-md text-center">
+        <Logo className="mx-auto mb-10 h-14" />
 
-        {/* Logo */}
-        <div className="mb-8 flex justify-center">
-          <img
-            src={LOGO_URL}
-            alt="Packet Picnic"
-            className="h-24 w-auto object-contain"
-          />
-        </div>
-
-        {/* 404 */}
-        <div>
-          <h1 className="text-7xl font-bold tracking-tight">
+        <div className="flex items-center justify-center gap-4">
+          <PacketTrail className="scale-150" />
+          <h1 className="text-brand-gradient text-8xl font-extrabold tracking-tighter">
             404
           </h1>
-
-          <h2 className="mt-3 text-xl font-semibold">
-            Page not found
-          </h2>
-
-          <p className="mt-2 text-sm text-muted-foreground">
-            The page you're looking for doesn't exist or may have been moved.
-          </p>
         </div>
 
-        {/* Actions */}
+        <h2 className="mt-4 text-xl font-bold text-brand-navy">
+          This page didn't make it
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          The page you're looking for doesn't exist or has moved.
+        </p>
+
         <div className="mt-7 flex justify-center gap-2">
           <Button onClick={() => navigate("/")}>
-            <Home className="mr-2 size-4" />
-            Go Home
+            <Home /> Go home
           </Button>
-
-          <Button
-            variant="outline"
-            onClick={() => navigate(-1)}
-          >
-            <ArrowLeft className="mr-2 size-4" />
-            Go Back
+          <Button variant="outline" onClick={() => navigate(-1)}>
+            <ArrowLeft /> Go back
           </Button>
         </div>
-
-        {/* Footer */}
-        <footer className="mt-10 text-center text-[11px] text-muted-foreground/60">
-          Fast file sharing, without the hassle.
-        </footer>
       </div>
     </main>
   );

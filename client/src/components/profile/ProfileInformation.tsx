@@ -1,5 +1,4 @@
-
-import { Mail, User, CalendarDays } from "lucide-react";
+import { CalendarDays, Mail, User } from "lucide-react";
 
 interface ProfileInformationProps {
   name: string;
@@ -13,59 +12,35 @@ const ProfileInformation = ({
   joinedDate,
 }: ProfileInformationProps) => {
   const information = [
-    {
-      label: "Full Name",
-      value: name,
-      icon: User,
-    },
-    {
-      label: "Email Address",
-      value: email,
-      icon: Mail,
-    },
-    {
-      label: "Joined Date",
-      value: joinedDate,
-      icon: CalendarDays,
-    },
+    { label: "Full name", value: name, icon: User },
+    { label: "Email address", value: email, icon: Mail },
+    { label: "Joined", value: joinedDate, icon: CalendarDays },
   ];
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-      <div className="mb-6">
-        <div>
-          <h2 className="text-lg font-semibold">
-            Personal Information
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Your personal account details.
-          </p>
-        </div>
+    <section aria-labelledby="info-title" className="space-y-3">
+      <div>
+        <h2 id="info-title" className="text-lg font-bold text-brand-navy">
+          Personal information
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Your email comes from your Google account.
+        </p>
       </div>
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        {information.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div key={item.label} className="flex items-start gap-3">
-              <div className="rounded-lg bg-muted p-2.5">
-                <Icon className="h-4 w-4 text-muted-foreground" />
-              </div>
-
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">
-                  {item.label}
-                </p>
-
-                <p className="mt-1 wrap-break-word text-sm font-medium">
-                  {item.value}
-                </p>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <dl className="divide-y rounded-2xl border bg-card shadow-card">
+        {information.map(({ label, value, icon: Icon }) => (
+          <div key={label} className="flex items-center gap-4 px-5 py-4">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+              <Icon className="size-4" />
+            </span>
+            <dt className="w-32 shrink-0 text-sm text-muted-foreground">{label}</dt>
+            <dd className="min-w-0 break-words text-sm font-semibold text-brand-navy">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 };
