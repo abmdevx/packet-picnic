@@ -1,75 +1,77 @@
-# React + TypeScript + Vite
+# Packet Picnic — Client
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React + TypeScript frontend for Packet Picnic.
 
-Currently, two official plugins are available:
+## Tech Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+* React 19, TypeScript, Vite
+* Tailwind CSS 4 and shadcn/ui
+* React Router
+* Axios
+* Lucide React and Sonner
 
-## React Compiler
+## Setup
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+cp .env.example .env   # then fill in the values
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+The app runs at `http://localhost:5173`. Start the server as well.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Scripts
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Script            | Description                  |
+| ----------------- | ---------------------------- |
+| `npm run dev`     | Start the dev server         |
+| `npm run build`   | Type-check and build         |
+| `npm run preview` | Preview the production build |
+| `npm run lint`    | Run ESLint                   |
 
+### Environment variables
+
+| Variable                | Description                                                      |
+| ----------------------- | ---------------------------------------------------------------- |
+| `VITE_API_URL`          | Backend origin, e.g. `http://localhost:8000` (no `/api/v1`)      |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID                                           |
+
+The Vite dev server proxies `/api` to `VITE_API_URL`, and the API client calls `/api/v1`. Restart the dev server after changing `.env`.
+
+## How uploads work
+
+`src/api/files.ts` uploads straight to Cloudflare R2:
+
+1. Ask the API for a presigned URL (`POST /files/upload/url`).
+2. `PUT` the file to that URL with plain `axios`, so the auth header is never sent to R2.
+3. Confirm with the API (`POST /files`) so it can verify the file and save its metadata.
+
+The R2 bucket needs a CORS policy that allows this origin and the `PUT` method. See the root README.
+
+## Project structure
+
+```text
+src/
+├── api/          API calls (auth, files, health)
+├── components/   UI, brand, files, profile, upload, dashboard
+├── context/      Auth and file state
+├── hooks/        useAuth, useFiles, useFileBrowser, useFileActions
+├── layout/       Dashboard layout
+├── lib/          Helpers and file-type utilities
+├── pages/        Home, login, dashboard, trash, profile, shared file
+├── App.tsx       Routes
+└── main.tsx
 ```
+
+## Routes
+
+| Path                 | Access    | Description         |
+| -------------------- | --------- | ------------------- |
+| `/`                  | Public    | Landing page        |
+| `/login`             | Public    | Google sign-in      |
+| `/files/:uniqueId`   | Public    | Shared file page    |
+| `/dashboard`         | Protected | My files            |
+| `/dashboard/trash`   | Protected | Trash               |
+| `/dashboard/profile` | Protected | Profile and account |
+
+Sign out is in the sidebar user card.
