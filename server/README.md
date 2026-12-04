@@ -5,7 +5,7 @@ A secure and simple REST API for uploading and sharing files through unique down
 ## Features
 
 * Upload files through a REST API
-* Store uploaded files locally
+* Store files in Cloudflare R2 (browser uploads straight to R2 via presigned URLs)
 * Generate a unique identifier for each file
 * Generate a unique download URL
 * Download the original file without quality loss
@@ -18,21 +18,15 @@ A secure and simple REST API for uploading and sharing files through unique down
 * TypeScript
 * MongoDB
 * Mongoose
-* Multer
+* Cloudflare R2 (AWS SDK v3, S3 API)
 
-## API
+## Upload flow
 
-### Upload File
+1. `POST /api/v1/files/upload/url` returns a presigned PUT URL and a storage key
+2. The browser `PUT`s the file directly to R2
+3. `POST /api/v1/files` verifies the object in R2 and saves its metadata
 
-`POST /api/files/upload`
-
-Accepts a file using `multipart/form-data` and returns a unique download URL.
-
-### Download File
-
-`GET /api/files/:uniqueId`
-
-Downloads the file associated with the provided unique identifier.
+Downloads use short-lived presigned GET URLs: `GET /api/v1/files/:uniqueId/download`.
 
 ## Current Scope
 

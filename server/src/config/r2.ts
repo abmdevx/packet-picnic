@@ -8,4 +8,8 @@ export const r2 = new S3Client({
     accessKeyId: env.R2_ACCESS_KEY_ID,
     secretAccessKey: env.R2_SECRET_ACCESS_KEY,
   },
+  // Newer AWS SDK versions add a CRC32 checksum to presigned PUT URLs,
+  // which a browser can't match, so R2 rejects the upload. These two lines fix that.
+  requestChecksumCalculation: "WHEN_REQUIRED",
+  responseChecksumValidation: "WHEN_REQUIRED",
 });

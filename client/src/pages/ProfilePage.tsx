@@ -31,7 +31,7 @@ import { useFiles } from "@/hooks/useFiles";
 import { formatFileSize } from "@/lib/files";
 
 const ProfilePage = () => {
-  const { user: authUser, updateProfile, logout, deleteAccount } = useAuth();
+  const { user: authUser, updateProfile, deleteAccount } = useAuth();
   const { allFiles, getAllFiles } = useFiles();
   const navigate = useNavigate();
 
@@ -120,7 +120,6 @@ const ProfilePage = () => {
       />
 
       <ProfileSettings
-        onSignOut={logout}
         onDeleteAccount={() => setConfirmDelete(true)}
       />
 
