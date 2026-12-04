@@ -8,7 +8,7 @@ import { googleClient } from "../config/google.js";
 import { env } from "../config/env.js";
 import { googlePayloadSchema } from "../schemas/user.schema.js";
 import { File } from "../models/file.model.js";
-import { deleteFromCloudinary } from "../utils/cloudinary.js";
+import { deleteManyFromR2 } from "../utils/r2.js";
 
 export const googleLogin = asyncHandler(
   async (req: Request, res: Response) => {
@@ -125,12 +125,8 @@ export const deleteCurrentUser = asyncHandler(
     }
 
     const files = await File.find({ owner: req.user._id });
-    for (const file of files) {
-      await deleteFromCloudinary(
-        file.cloudinaryPublicId,
-        file.cloudinaryResourceType
-      );
-    }
+    const storageKeys = files.map((file: { storageKey: string }) => file.storageKey);
+    await deleteManyFromR2(storageKeys);
 
     await File.deleteMany({ owner: req.user._id });
     await User.findByIdAndDelete(req.user._id);

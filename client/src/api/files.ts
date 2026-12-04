@@ -1,5 +1,5 @@
 import { api } from "./client";
-import axios from "axios";
+import axios, { type AxiosProgressEvent } from "axios";
 
 export const files = {
   getInfo: async (uniqueId: string) => {
@@ -33,56 +33,57 @@ export const files = {
     return response.data;
   },
 
+  /**
+   * Direct-to-R2 upload in three steps:
+   *  1. ask our API for a short-lived presigned PUT URL
+   *  2. PUT the file straight to R2 (never through our server)
+   *  3. tell our API the upload finished so it can verify and save metadata
+   */
   post: async (
     file: File,
     onProgress?: (progress: number) => void
   ) => {
-    // 1. Get upload signature from backend
-    const signatureResponse = await files.getUploadSignature();
+    // Browsers report "" for unknown types; the server requires a value.
+    const mimeType = file.type || "application/octet-stream";
 
-    const { timestamp, signature } = signatureResponse.data;
+    // 1. Presigned URL
+    const { data: upload } = await files.getUploadUrl({
+      originalName: file.name,
+      mimeType,
+      size: file.size,
+    });
 
-    // 2. Prepare Cloudinary upload data
-    const formData = new FormData();
+    // 2. Upload to R2. Use bare axios: our `api` instance would attach the
+    //    Authorization header, which must NOT be sent to R2.
+    await axios.put(upload.uploadUrl, file, {
+      headers: { "Content-Type": mimeType },
+      onUploadProgress: (event: AxiosProgressEvent) => {
+        if (event.total) {
+          // Keep 100% for after the server has confirmed the file.
+          onProgress?.(
+            Math.min(99, Math.round((event.loaded * 100) / event.total))
+          );
+        }
+      },
+    });
 
-    formData.append("file", file);
-    formData.append("api_key", import.meta.env.VITE_CLOUDINARY_API_KEY);
-    formData.append("timestamp", timestamp.toString());
-    formData.append("signature", signature);
-
-    // 3. Upload directly to Cloudinary
-    const cloudinaryResponse = await axios.post(
-      `https://api.cloudinary.com/v1_1/${import.meta.env.VITE_CLOUDINARY_CLOUD_NAME}/raw/upload`,
-      formData,
-      {
-        onUploadProgress: (event) => {
-          if (event.total) {
-            const progress = Math.round(
-              (event.loaded * 100) / event.total
-            );
-
-            onProgress?.(progress);
-          }
-        },
-      }
-    );
-
-    // 4. Send Cloudinary metadata to our backend
+    // 3. Confirm + save metadata
     const metadataResponse = await api.post("/files", {
       originalName: file.name,
-      storedName: cloudinaryResponse.data.original_filename,
-      mimeType: file.type,
+      mimeType,
       size: file.size,
-      storageUrl: cloudinaryResponse.data.secure_url,
-      cloudinaryPublicId: cloudinaryResponse.data.public_id,
-      cloudinaryResourceType: cloudinaryResponse.data.resource_type,
+      storageKey: upload.storageKey,
     });
 
     return metadataResponse.data;
   },
 
-  getUploadSignature: async () => {
-    const response = await api.post("/files/upload/signature");
+  getUploadUrl: async (payload: {
+    originalName: string;
+    mimeType: string;
+    size: number;
+  }) => {
+    const response = await api.post("/files/upload/url", payload);
     return response.data;
   },
 

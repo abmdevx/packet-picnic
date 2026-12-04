@@ -1,12 +1,10 @@
-import { ChevronRight, LogOut, Trash2 } from "lucide-react";
+import { ChevronRight, Trash2 } from "lucide-react";
 
 interface ProfileSettingsProps {
-  onSignOut: () => void;
   onDeleteAccount: () => void;
 }
 
 const ProfileSettings = ({
-  onSignOut,
   onDeleteAccount,
 }: ProfileSettingsProps) => {
   return (
@@ -16,23 +14,11 @@ const ProfileSettings = ({
           Account
         </h2>
         <p className="text-sm text-muted-foreground">
-          Sign out on this device or remove your account.
+          Manage your account data.
         </p>
       </div>
 
       <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
-        <button
-          type="button"
-          onClick={onSignOut}
-          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/50"
-        >
-          <span className="flex items-center gap-3">
-            <LogOut className="size-4 text-muted-foreground" />
-            <span className="text-sm font-semibold text-brand-navy">Sign out</span>
-          </span>
-          <ChevronRight className="size-4 text-muted-foreground" />
-        </button>
-
         <button
           type="button"
           onClick={onDeleteAccount}

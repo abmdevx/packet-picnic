@@ -1,14 +1,7 @@
-import { ChevronsUpDown, FolderOpen, LogOut, Trash2, UserCircle, Upload } from "lucide-react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { FolderOpen, LogOut, Trash2, UserCircle, Upload } from "lucide-react";
+import { Link, NavLink } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import Logo from "@/components/brand/Logo";
 import { UserAvatar } from "@/components/brand/Packets";
 import { useAuth } from "@/hooks/useAuth";
@@ -27,7 +20,6 @@ const NAV = [
 
 const DashboardSidebar = ({ onNavigate, onUpload }: DashboardSidebarProps) => {
   const { user, logout } = useAuth();
-  const navigate = useNavigate();
 
   return (
     <div className="flex h-full flex-col gap-6 p-4">
@@ -82,43 +74,31 @@ const DashboardSidebar = ({ onNavigate, onUpload }: DashboardSidebarProps) => {
       </nav>
 
       {user && (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            className="flex w-full items-center gap-3 rounded-xl border bg-white p-2.5 text-left shadow-card outline-none transition-colors hover:border-brand-sky/60 focus-visible:ring-3 focus-visible:ring-ring/40 data-popup-open:border-brand-sky/60"
-          >
-            <UserAvatar name={user.name} src={user.picture} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-brand-navy">
-                {user.name}
-              </span>
-              <span className="block truncate text-xs text-muted-foreground">
-                {user.email}
-              </span>
+        <div className="flex items-center gap-3 rounded-xl border bg-white p-2.5 shadow-card">
+          <UserAvatar name={user.name} src={user.picture} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-brand-navy">
+              {user.name}
             </span>
-            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" />
-          </DropdownMenuTrigger>
-
-          <DropdownMenuContent side="top" align="start" className="w-60">
-            <DropdownMenuItem
-              onClick={() => {
-                onNavigate?.();
-                navigate("/dashboard/profile");
-              }}
-            >
-              <UserCircle /> Profile
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              onClick={() => {
-                logout();
-                onNavigate?.();
-              }}
-            >
-              <LogOut /> Sign out
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+            <span className="block truncate text-xs text-muted-foreground">
+              {user.email}
+            </span>
+          </span>
+          {/* The only Sign out action in the app */}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Sign out"
+            title="Sign out"
+            className="shrink-0 text-muted-foreground hover:text-destructive"
+            onClick={() => {
+              logout();
+              onNavigate?.();
+            }}
+          >
+            <LogOut />
+          </Button>
+        </div>
       )}
     </div>
   );

@@ -5,9 +5,7 @@ export interface IFile extends Document {
   storedName: string;
   mimeType: string;
   size: number;
-  storageUrl: string;
-  cloudinaryPublicId: string;
-  cloudinaryResourceType: string;
+  storageKey: string;
   uniqueId: string;
   downloadCount: number;
   owner: Types.ObjectId;
@@ -38,17 +36,7 @@ const fileSchema = new Schema<IFile>(
       required: true,
     },
 
-    storageUrl: {
-      type: String,
-      required: true,
-    },
-
-    cloudinaryPublicId: {
-      type: String,
-      required: true,
-    },
-
-    cloudinaryResourceType: {
+    storageKey: {
       type: String,
       required: true,
     },
